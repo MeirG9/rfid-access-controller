@@ -1,6 +1,10 @@
 # Python
 __pycache__/
 *.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+.venv/
 
 # Node/OS
 .DS_Store
@@ -10,9 +14,17 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Docker/Compose artifacts
+# Docker/Compose & DB artifacts
 api/data/
 !api/data/.gitkeep
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
 
-# Secrets
+# Secrets & local config
+.env
+.env.*
+!.env.example
 config.h
+arduino/config.h

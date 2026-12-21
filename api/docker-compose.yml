@@ -1,7 +1,13 @@
-version: "3.8"
 services:
   api:
     build: .
-    ports: ["8000:8000"]
+    ports:
+      - "8000:8000"
+    environment:
+      - API_KEY=${API_KEY:-}
+      - RFID_DB_PATH=/app/data/db.sqlite3
     volumes:
       - ./data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

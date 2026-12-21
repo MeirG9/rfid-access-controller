@@ -1,11 +1,38 @@
-name: CI (Lint - Sketch)
+name: CI (Lint & Test)
 
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
-  lint:
+  api:
+    name: API Lint & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install --no-cache-dir -r api/requirements.txt pytest httpx ruff
+
+      - name: Lint with ruff
+        run: ruff check api
+
+      - name: Run API tests
+        run: pytest -v api/tests
+
+  sketch-lint:
+    name: Arduino Lint (${{ matrix.sketch }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -17,27 +44,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install backend deps (for syntax check)
-        run: |
-          python -m pip install --upgrade pip
-          pip install fastapi uvicorn
-
-      - name: Python syntax check
-        run: python -m py_compile api/main.py
-
-      # Prepare minimal docs inside each sketch to satisfy strict rules (SD001/SD002)
       - name: Ensure per-sketch README and LICENSE
         run: |
           mkdir -p "${{ matrix.sketch }}"
           echo "# ${{ matrix.sketch }}" > "${{ matrix.sketch }}/README.md"
           if [ -f LICENSE ]; then cp LICENSE "${{ matrix.sketch }}/LICENSE"; else echo "MIT" > "${{ matrix.sketch }}/LICENSE"; fi
 
-      # Lint Arduino as *sketch* project (each sketch separately)
       - name: Arduino Lint (strict)
         uses: arduino/arduino-lint-action@v1
         with:
