@@ -15,10 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -42,7 +42,7 @@ jobs:
           - arduino/ESP01S_Relay
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Ensure per-sketch README and LICENSE
         run: |
@@ -51,7 +51,7 @@ jobs:
           if [ -f LICENSE ]; then cp LICENSE "${{ matrix.sketch }}/LICENSE"; else echo "MIT" > "${{ matrix.sketch }}/LICENSE"; fi
 
       - name: Arduino Lint (strict)
-        uses: arduino/arduino-lint-action@v1
+        uses: arduino/arduino-lint-action@v3
         with:
           path: ${{ matrix.sketch }}
           project-type: sketch
