@@ -1,56 +1,74 @@
-#  RFID Access Controller — Embedded + API
+# RFID Access Controller — Embedded + API
 
-A small example that connects an **Arduino Nano** (RDM6300 RFID reader)
-to an **ESP8266 gateway**, verifies tag UIDs via a **FastAPI backend**, and triggers an
-**ESP-01S relay** for a short pulse (e.g., door unlock).
-
+[![CI](https://github.com/MeirG9/rfid-access-controller/actions/workflows/lint.yml/badge.svg)](https://github.com/MeirG9/rfid-access-controller/actions/workflows/lint.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Arduino%20%7C%20ESP8266-blue)
 ![Backend](https://img.shields.io/badge/backend-FastAPI-green)
-![Dockerized](https://img.shields.io/badge/deployment-Docker-orange)
-[![CI](https://github.com/meirg9/rfid-access-controller/actions/workflows/lint.yml/badge.svg)](https://github.com/meirg9/rfid-access-controller/actions)
+![Docker](https://img.shields.io/badge/deployment-Docker-orange)
+
+Hardware-to-API access control bridge connecting an **Arduino Nano** (RDM6300 RFID reader) to an **ESP8266 gateway**, verifying tag UIDs against a containerized **FastAPI + SQLite** backend, and triggering an **ESP-01S relay** pulse on authorized scans.
 
 ---
 
-##  Topology
-- **arduino/Nano/Nano.ino** — ATmega328P: PWM breathing LED, ADC-based tick rate, INT0 Turbo button, UART to ESP8266.
-- **arduino/ESP8266/ESP8266.ino** — NodeMCU/ESP8266: parses UID frames from Nano, calls FastAPI `/api/scan`, optionally calls ESP-01S relay.
-- **arduino/ESP01S_Relay/ESP01S_Relay.ino** — ESP-01S: minimal HTTP server exposing `/relay_on`, `/relay_off`, `/relay_open`.
-- **api/main.py** — FastAPI backend with SQLite (allowlist + scan history) and a minimal HTML dashboard.
-- **api/public/dashboard.html** — shows the last 10 scans with a 1 Hz live poll.
-- **api/Dockerfile**, **api/docker-compose.yml** — containerized backend.
-- **config.example.h** — template to copy as `config.h` (excluded via `.gitignore`).
+## Architecture
 
----
-
-##  Quick Start (Backend)
-```bash
-cd api
-docker compose up --build
-# Open http://localhost:8000/  (dashboard)
-# Add UID to allowlist:
-curl -X POST -H "Content-Type: application/json"      -d '{"uid":"360046D804"}'      http://localhost:8000/api/allow
+```mermaid
+flowchart LR
+    Reader["RDM6300 RFID"] --> Nano["Arduino Nano (ATmega328P)"]
+    Nano -->|"UART frame"| ESP["ESP8266 Gateway"]
+    ESP -->|"POST /api/scan"| API["FastAPI + SQLite (Docker, non-root)"]
+    ESP -->|"GET /relay_open (on ok)"| Relay["ESP-01S Relay"]
+    UI["Live Dashboard (/)"] -->|"GET /api/recent"| API
 ```
 
+- **`arduino/Nano/Nano.ino`** — ATmega328P: PWM status LED, ADC-based tick rate, INT0 Turbo button, UART bridge to ESP8266.
+- **`arduino/ESP8266/ESP8266.ino`** — Parses UID frames (`STX=0x02` + 10 ASCII-HEX + `ETX=0x03`), calls `/api/scan`, and triggers the relay.
+- **`arduino/ESP01S_Relay/ESP01S_Relay.ino`** — Minimal HTTP relay controller (`/relay_on`, `/relay_off`, `/relay_open`).
+- **`arduino/config.example.h`** — Safe configuration template (copy to `arduino/config.h`; gitignored).
+- **`api/main.py`** — FastAPI backend with strict hex UID validation, optional `X-API-Key` auth, SQLite WAL persistence, and `/health` endpoint.
+- **`api/public/dashboard.html`** — Live scan feed using safe DOM `textContent` rendering (XSS-safe).
+
 ---
 
-##  Firmware Build
-1. Copy `config.example.h` → `config.h` and fill credentials.
+## Quick Start (Backend)
+
+```bash
+cd api
+# Optional: enable API key protection
+export API_KEY="your-strong-random-key"
+docker compose up --build -d
+
+# Health check
+curl http://localhost:8000/health
+
+# Add a sample UID to allowlist (replace with your own 10-hex-char tag)
+curl -X POST http://localhost:8000/api/allow \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: ${API_KEY}" \
+  -d '{"uid":"A1B2C3D4E5"}'
+```
+
+Dashboard: `http://localhost:8000/`
+
+---
+
+## Firmware Setup
+
+1. Copy `arduino/config.example.h` → `arduino/config.h` and fill Wi-Fi credentials and LAN endpoints.
 2. Flash each sketch to its board:
    - `arduino/Nano/Nano.ino` → Arduino Nano/Uno (ATmega328P)
    - `arduino/ESP8266/ESP8266.ino` → NodeMCU/ESP8266
    - `arduino/ESP01S_Relay/ESP01S_Relay.ino` → ESP-01S
-3. The ESP8266 expects UID frames from Nano:
-   `STX=0x02` + 10 ASCII-HEX + `ETX=0x03`.
 
 ---
 
-##  Security Notes
-- **Never commit `config.h`** — it contains Wi-Fi credentials.
-  Use `config.example.h` as a safe template.
-- No authentication/HTTPS — use inside a trusted LAN or protect behind a reverse proxy (TLS, auth).
+## Security Notes
 
----
+- **Never commit `arduino/config.h`** or `.env` files — both are excluded via `.gitignore`.
+- Set `API_KEY` in the environment to enforce constant-time `X-API-Key` verification on `/api/allow`, `/api/scan`, and `/api/recent`.
+- All UID inputs are strictly validated against `^[0-9A-F]{10}$`, and the dashboard renders data strictly via `textContent`.
+- Deploy behind a reverse proxy with TLS if used beyond an isolated LAN. See [SECURITY.md](SECURITY.md).
 
-##  License
+## License
+
 Released under the [MIT License](LICENSE).

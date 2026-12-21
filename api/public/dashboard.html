@@ -1,16 +1,9 @@
 <!doctype html>
-<!--
-===============================================================================
-File: public/dashboard.html — Minimal live dashboard for recent RFID scans
-Purpose:
-  - Poll the FastAPI backend (/api/recent?limit=10) once per second.
-  - Render a compact table with the last 10 scan events persisted in SQLite.
-  - Visually distinguish OK vs ERR rows with background colors.
-  - Blink the first row briefly when a new topmost scan arrives.
-===============================================================================
--->
+<html lang="en">
+<head>
 <meta charset="utf-8"/>
-<title>RFID — Recent Scans</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>RFID Access — Recent Scans</title>
 <style>
   :root { font-family: system-ui, sans-serif; }
   body { margin: 18px; }
@@ -21,8 +14,10 @@ Purpose:
   tr.err td { background: #ffebee; }
   .blink { animation: flash 0.7s ease-in-out 3; }
   @keyframes flash { 50% { outline: 3px solid #000; } }
-  small { color:#666 }
+  small { color: #666; }
 </style>
+</head>
+<body>
 <h2>Recent Scans</h2>
 <table>
   <thead><tr><th>#</th><th>Time</th><th>UID</th><th>Status</th></tr></thead>
@@ -32,28 +27,47 @@ Purpose:
 <script>
 let lastTs = 0;
 const tbody = document.getElementById('tbody');
-function tsFmt(t){ return new Date(t*1000).toLocaleString(); }
-function render(list){
-  tbody.innerHTML = '';
+
+function tsFmt(t) {
+  return new Date(t * 1000).toLocaleString();
+}
+
+function makeCell(text) {
+  const td = document.createElement('td');
+  td.textContent = text;
+  return td;
+}
+
+function render(list) {
+  tbody.replaceChildren();
   list.forEach((r, i) => {
     const tr = document.createElement('tr');
     tr.className = r.ok ? 'ok' : 'err';
-    tr.innerHTML = `<td>${i+1}</td><td>${tsFmt(r.ts)}</td><td>${r.uid}</td><td>${r.ok?'OK':'ERR'}</td>`;
+    tr.appendChild(makeCell(String(i + 1)));
+    tr.appendChild(makeCell(tsFmt(r.ts)));
+    tr.appendChild(makeCell(String(r.uid)));
+    tr.appendChild(makeCell(r.ok ? 'OK' : 'ERR'));
     tbody.appendChild(tr);
   });
   if (list.length && list[0].ts !== lastTs) {
     lastTs = list[0].ts;
     const tr0 = tbody.firstChild;
     tr0.classList.add('blink');
-    setTimeout(()=>tr0.classList.remove('blink'), 1600);
+    setTimeout(() => tr0.classList.remove('blink'), 1600);
   }
 }
-async function tick(){
+
+async function tick() {
   try {
     const res = await fetch('/api/recent?limit=10');
-    render(await res.json());
-  } catch(_) {}
+    if (res.ok) {
+      render(await res.json());
+    }
+  } catch (_) {}
   setTimeout(tick, 1000);
 }
+
 tick();
 </script>
+</body>
+</html>
